@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Session backdrop",
+    "description": "Gives each conversation its own background image and colored border so sessions are easy to tell apart. Open the settings panel with the palette button at the lower right or Ctrl+Alt+Shift+B. Everything is per conversation and stored in this browser profile: the image is compressed to 1600 px wide and kept in local storage, which fits roughly 20 images.",
+    "detail": "docs/DETAIL.md"
+  }
+}
