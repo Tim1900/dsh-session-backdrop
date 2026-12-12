@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "会话背景",
+    "description": "给每个会话独立的背景图和彩色边框，切换会话一眼可辨。点右下角调色板按钮或按 Ctrl+Alt+Shift+B 打开设置面板。所有设置都按会话保存在本浏览器中：图片会压缩到 1600px 宽后存进 localStorage，大约能存 20 张。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}
