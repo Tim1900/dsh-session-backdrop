@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <defs>
+    <linearGradient id="iconSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#cfe3f7"/>
+      <stop offset="1" stop-color="#eaf2fa"/>
+    </linearGradient>
+    <clipPath id="iconPane">
+      <rect x="20" y="24" width="56" height="48" rx="6"/>
+    </clipPath>
+  </defs>
+  <rect x="4" y="4" width="88" height="88" rx="20" fill="#1f2937"/>
+  <rect x="12" y="24" width="16" height="48" rx="4" fill="#374151"/>
+  <rect x="16" y="32" width="8" height="6" rx="3" fill="#6b7280"/>
+  <rect x="16" y="44" width="8" height="6" rx="3" fill="#6b7280"/>
+  <rect x="16" y="56" width="8" height="6" rx="3" fill="#6b7280"/>
+  <g clip-path="url(#iconPane)">
+    <rect x="20" y="24" width="56" height="48" fill="url(#iconSky)"/>
+    <path d="M20 56 L32 46 L42 54 L52 44 L64 54 L76 46 L76 64 L20 64 Z" fill="#a9bfd2"/>
+    <rect x="20" y="58" width="56" height="14" fill="#8fb6d6"/>
+  </g>
+  <rect x="20" y="24" width="56" height="48" rx="6" fill="none" stroke="#3b82f6" stroke-width="3"/>
+  <rect x="24" y="62" width="30" height="12" rx="4" fill="#ffffff"/>
+</svg>
