@@ -86,6 +86,9 @@ window.__ModuleLoader__.load({
       'opacity:.65;word-break:break-all;font-size:11px;}',
       '#' + PANEL_ID + ' button.mb{margin-top:8px;width:100%;padding:5px;border-radius:6px;',
       'border:1px solid rgba(255,255,255,.2);background:transparent;color:inherit;cursor:pointer;font-size:12px;}',
+      '#' + PANEL_ID + ' .posBtn{font-size:11px;padding:3px 8px;border-radius:6px;',
+      'border:1px solid rgba(255,255,255,.2);background:transparent;color:inherit;cursor:pointer;}',
+      '#' + PANEL_ID + ' .posBtn[data-on="true"]{background:rgba(255,255,255,.16);border-color:rgba(255,255,255,.55);}',
       '#' + FAB_ID + '{position:fixed;right:18px;bottom:18px;z-index:2147484000;width:36px;height:36px;',
       'border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(24,24,28,.86);color:#f2f3f5;',
       'font-size:16px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;',
@@ -107,15 +110,17 @@ window.__ModuleLoader__.load({
         return {
           enabled: parsed.enabled !== false,
           frame: parsed.frame !== false,
+          frameAll: parsed.frameAll !== false,
           pill: parsed.pill !== false,
           image: parsed.image !== false,
           veil: typeof parsed.veil === 'number' ? parsed.veil : 0.72,
           sessions: parsed.sessions && typeof parsed.sessions === 'object' ? parsed.sessions : {},
           titles: parsed.titles && typeof parsed.titles === 'object' ? parsed.titles : {},
           bleed: parsed.bleed === true,
+          uiPos: typeof parsed.uiPos === 'string' ? parsed.uiPos : 'br',
         };
       } catch (error) {
-        return { enabled: true, frame: true, pill: true, image: true, veil: 0.72, sessions: {}, titles: {}, bleed: false };
+        return { enabled: true, frame: true, frameAll: true, pill: true, image: true, veil: 0.72, sessions: {}, titles: {}, bleed: false, uiPos: 'br' };
       }
     }
 
@@ -138,21 +143,27 @@ window.__ModuleLoader__.load({
       return true;
     }
 
+    /**
+     * 会话身份。
+     * 0.3.x：会话根节点带 data-conversation-session={sessionId}；
+     * 0.2.x：输入框里嵌 data-cm-context-bridge（已移除，保留以兼容旧版）。
+     */
     function fromDomBridge() {
-      const node = document.querySelector('[data-cm-context-bridge]');
-      if (!node) return null;
-      const raw = cleanText(node.getAttribute('data-cm-context-bridge'));
-      if (!raw) return null;
-      return raw;
+      const roots = document.querySelectorAll('[data-conversation-session]');
+      for (const node of roots) {
+        const id = cleanText(node.getAttribute('data-conversation-session'));
+        if (id) return 'sid:' + id;
+      }
+      const legacy = document.querySelector('[data-cm-context-bridge]');
+      if (legacy) {
+        const raw = cleanText(legacy.getAttribute('data-cm-context-bridge'));
+        if (raw) return raw;
+      }
+      return null;
     }
 
-    /** 会话标题：DSH 顶栏的 .xxx_title（如 wnFoaW_title）。 */
+    /** 会话标题：旧版顶栏的 .xxx_title[data-scrolled] 在 0.3 已移除，直接返回空。 */
     function titleFromHeader() {
-      const explicit = document.querySelector('[class*="_title"][data-scrolled]');
-      if (explicit) {
-        const text = cleanText(explicit.textContent);
-        if (isSessionLike(text)) return text;
-      }
       return '';
     }
 
@@ -194,7 +205,8 @@ window.__ModuleLoader__.load({
       const known = state.titles[key];
       if (known) return { key: key, title: known };
 
-      const candidate = titleFromHeader() || titleFromTab() || titleFromSidebar() || titleFromDocument() || '';
+      // 标题来源优先级：侧栏选中项（会话名）→ 标签页 → 窗口标题
+      const candidate = titleFromSidebar() || titleFromTab() || titleFromDocument() || '';
       if (!candidate) return { key: key, title: '' };
 
       // 连续两次读到同一文本才冻结，避免抓到悬停时闪现的临时文本
@@ -447,8 +459,54 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** 插件按钮与面板的位置预设（都不太容易挡住内容）。 */
+    const UI_POSITIONS = [
+      { id: 'br', label: '右下角' },
+      { id: 'mr', label: '右侧中部' },
+      { id: 'tr', label: '右上角' },
+      { id: 'bl', label: '左下角' },
+      { id: 'tl', label: '左上角' },
+      { id: 'ml', label: '左侧中部' },
+    ];
+
+    function positionStyles(id) {
+      switch (id) {
+        case 'mr':
+          return { fab: { right: '18px', top: '50%', transform: 'translateY(-50%)' },
+                   panel: { right: '62px', top: '50%', transform: 'translateY(-50%)' } };
+        case 'tr':
+          return { fab: { right: '18px', top: '56px' }, panel: { right: '18px', top: '100px' } };
+        case 'bl':
+          return { fab: { left: '18px', bottom: '18px' }, panel: { left: '18px', bottom: '62px' } };
+        case 'tl':
+          return { fab: { left: '18px', top: '56px' }, panel: { left: '18px', top: '100px' } };
+        case 'ml':
+          return { fab: { left: '18px', top: '50%', transform: 'translateY(-50%)' },
+                   panel: { left: '62px', top: '50%', transform: 'translateY(-50%)' } };
+        default:
+          return { fab: { right: '18px', bottom: '18px' }, panel: { right: '18px', bottom: '62px' } };
+      }
+    }
+
+    function applyUiPosition() {
+      const spec = positionStyles(state.uiPos);
+      const fab = document.getElementById(FAB_ID);
+      const pnl = document.getElementById(PANEL_ID);
+      [fab, pnl].forEach(function reset(el) {
+        if (!el) return;
+        el.style.left = '';
+        el.style.right = '';
+        el.style.top = '';
+        el.style.bottom = '';
+        el.style.transform = '';
+      });
+      if (fab) Object.keys(spec.fab).forEach(function set(key) { fab.style[key] = spec.fab[key]; });
+      if (pnl) Object.keys(spec.panel).forEach(function set(key) { pnl.style[key] = spec.panel[key]; });
+    }
+
     function applyInner() {
       const nodes = ensureNodes();
+      applyUiPosition();
       const info = identity();
       const profile = profileOf(info);
       const label = info.title || info.key;
@@ -466,7 +524,7 @@ window.__ModuleLoader__.load({
         return;
       }
 
-      nodes.frame.style.borderColor = profile.frame ? profile.color : 'transparent';
+      nodes.frame.style.borderColor = state.frameAll && profile.frame ? profile.color : 'transparent';
 
       applyImage(profile);
       syncControls(profile);
@@ -477,6 +535,7 @@ window.__ModuleLoader__.load({
       if (!panel) return;
       if (refs.imgToggle) refs.imgToggle.checked = profile.image;
       if (refs.frameToggle) refs.frameToggle.checked = profile.frame;
+      if (refs.frameAllToggle) refs.frameAllToggle.checked = state.frameAll;
       if (refs.veilInput) refs.veilInput.value = String(profile.veil);
       if (refs.veilValue) refs.veilValue.textContent = String(profile.veil);
       if (refs.fitSelect) refs.fitSelect.value = profile.fit;
@@ -579,6 +638,34 @@ window.__ModuleLoader__.load({
         state.enabled = value;
       });
 
+      const posLabel = document.createElement('span');
+      posLabel.className = 'label';
+      posLabel.textContent = '按钮位置';
+      box.appendChild(posLabel);
+
+      const posRow = document.createElement('div');
+      posRow.className = 'chips';
+      const posButtons = [];
+      UI_POSITIONS.forEach(function makePos(pos) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'posBtn';
+        btn.textContent = pos.label;
+        btn.dataset.pos = pos.id;
+        btn.setAttribute('data-on', state.uiPos === pos.id ? 'true' : 'false');
+        btn.addEventListener('click', function onClick() {
+          state.uiPos = pos.id;
+          saveState();
+          applyUiPosition();
+          posButtons.forEach(function mark(b) {
+            b.setAttribute('data-on', b.dataset.pos === state.uiPos ? 'true' : 'false');
+          });
+        });
+        posButtons.push(btn);
+        posRow.appendChild(btn);
+      });
+      box.appendChild(posRow);
+
       addSwitch('整片通铺（实验·输入框下方也铺）', () => state.bleed, (value) => {
         state.bleed = value;
       });
@@ -588,6 +675,30 @@ window.__ModuleLoader__.load({
       bleedInfo.textContent = '通铺：关闭';
       refs.bleedInfo = bleedInfo;
       box.appendChild(bleedInfo);
+
+      // 四边色框：全部会话总开关（关 = 全部隐藏；开 = 全部开启，含之前单独关掉的会话）
+      const frameAllRow = document.createElement('label');
+      frameAllRow.className = 'switch';
+      const frameAllToggle = document.createElement('input');
+      frameAllToggle.type = 'checkbox';
+      frameAllToggle.checked = state.frameAll;
+      refs.frameAllToggle = frameAllToggle;
+      frameAllToggle.addEventListener('change', function onChange() {
+        state.frameAll = frameAllToggle.checked;
+        if (frameAllToggle.checked) {
+          Object.keys(state.sessions).forEach(function (key) {
+            const entry = state.sessions[key];
+            if (entry && entry.frame === false) entry.frame = true;
+          });
+        }
+        saveState();
+        apply();
+      });
+      frameAllRow.appendChild(frameAllToggle);
+      const frameAllText = document.createElement('span');
+      frameAllText.textContent = '四边色框 · 全部会话总开关';
+      frameAllRow.appendChild(frameAllText);
+      box.appendChild(frameAllRow);
 
       // 四边色框：按会话独立开关
       const frameRow = document.createElement('label');
