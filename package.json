@@ -1,9 +1,12 @@
 {
   "name": "dsh-session-backdrop",
-  "version": "1.0.0",
+  "version": "1.1.2",
   "type": "module",
   "description": "Per-conversation background image and colored border for the DeepSeek Harness Web UI.",
   "license": "MIT",
+  "engines": {
+    "dsh": ">=0.2.2-rc.5 <0.4.0-0"
+  },
   "keywords": [
     "dsh",
     "dsh-bundle",
